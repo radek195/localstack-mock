@@ -1,0 +1,45 @@
+name: personal-localstack
+
+services:
+  localstack:
+    image: ${LOCALSTACK_IMAGE:-localstack/localstack:4.14.0}
+    ports:
+      - "127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"
+    environment:
+      PERSISTENCE: "0"
+      DEBUG: ${DEBUG:-0}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-eu-central-1}
+    volumes:
+      - localstack-data:/var/lib/localstack
+    networks:
+      - local-aws
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4566/_localstack/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  aws:
+    image: amazon/aws-cli:2.22.35
+    profiles: ["cli"]
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-eu-central-1}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_PAGER: ""
+    entrypoint: ["aws", "--endpoint-url=http://localstack:4566"]
+    networks:
+      - local-aws
+    depends_on:
+      localstack:
+        condition: service_healthy
+
+volumes:
+  localstack-data:
+
+networks:
+  local-aws:
+    name: personal-localstack
